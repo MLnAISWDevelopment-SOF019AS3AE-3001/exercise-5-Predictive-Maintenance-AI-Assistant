@@ -1,0 +1,10 @@
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+mlflow==3.18.0
+jupyterlab==4.6.7
+joblib==1.6.0
+ucimlrepo==0.0.7
+pytest==9.2.0
