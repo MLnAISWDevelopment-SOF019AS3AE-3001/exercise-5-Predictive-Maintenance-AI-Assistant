@@ -1,0 +1,105 @@
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+
+from ml.config import RANDOM_STATE
+
+from ml.preprocessing import (
+    load_dataset,
+    select_features,
+    split_dataset,
+    build_preprocessor,
+)
+
+from ml.evaluation import (
+    calculate_metrics,
+    calculate_confusion_matrix,
+)
+
+def build_models():
+    return {
+        "dummy_classifier": DummyClassifier(
+            strategy="most_frequent"
+        ),
+        "logistic_regression": LogisticRegression(
+            max_iter=1000,
+            random_state=RANDOM_STATE
+        ),
+        "logistic_regression_balanced": LogisticRegression(
+            max_iter=1000,
+            class_weight="balanced",
+            random_state=RANDOM_STATE
+        ),
+    }
+
+def build_pipeline(model, scale_numerical=True):
+    return Pipeline(
+        steps=[
+            (
+                "preprocessor",
+                build_preprocessor(
+                    scale_numerical=scale_numerical
+                )
+            ),
+            ("classifier", model),
+        ]
+    )
+
+def train_model(pipeline, X_train, y_train, X_val, y_val):
+    pipeline.fit(X_train, y_train)
+
+    y_pred = pipeline.predict(X_val)
+    y_proba = pipeline.predict_proba(X_val)[:, 1]
+
+    metrics = calculate_metrics(
+        y_val, y_pred, y_proba
+    )
+
+    confusion = calculate_confusion_matrix(
+        y_val, y_pred
+    )
+
+    return pipeline, metrics, confusion
+
+def main():
+    df = load_dataset()
+
+    X, y = select_features(df)
+
+    (
+        X_train,
+        X_val,
+        X_test,
+        y_train,
+        y_val,
+        y_test,
+    ) = split_dataset(X, y)
+
+    models = build_models()
+
+    for name, model in models.items():
+        pipeline = build_pipeline(model)
+
+        pipeline, metrics, confusion = train_model(
+            pipeline,
+            X_train,
+            y_train,
+            X_val,
+            y_val,
+        )
+
+        print(f"\nModel: {name}")
+
+        print("\nMetrics:")
+        for metric, value in metrics.items():
+            print(f"{metric}: {value:.4f}")
+
+        print("\nConfusion Matrix:")
+        for key, value in confusion.items():
+            print(f"{key}: {value}")
+
+        print("-" * 50)
+
+
+if __name__ == "__main__":
+    main()
