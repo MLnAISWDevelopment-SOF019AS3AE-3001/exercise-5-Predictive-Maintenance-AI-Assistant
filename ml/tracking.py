@@ -37,6 +37,7 @@ def log_experiment(
     train_size,
     validation_size,
     log_artifacts=False,
+    threshold=None,
 ):
     classifier = pipeline.named_steps["classifier"]
 
@@ -45,6 +46,10 @@ def log_experiment(
         mlflow.log_param("model_name", model_name)
         mlflow.log_param("train_size", train_size)
         mlflow.log_param("validation_size", validation_size)
+        mlflow.log_param(
+            "classification_threshold",
+            threshold if threshold is not None else "default",
+        )
 
         mlflow.log_params(classifier.get_params())
 
@@ -58,6 +63,7 @@ def log_experiment(
                     model_name=model_name,
                     metrics=metrics,
                     output_dir=directory,
+                    threshold=threshold,
                 )
 
                 mlflow.log_artifact(

@@ -186,7 +186,7 @@ def main():
         )
 
         print(f"\nModel: {name}")
-        
+
         print(
             f"Classification threshold: "
             f"{args.threshold if args.threshold is not None else 'default'}"
@@ -208,7 +208,8 @@ def main():
                 train_size=len(X_train),
                 validation_size=len(X_val),
                 log_artifacts=args.log_artifacts,
-        )
+                threshold=args.threshold,
+            )
 
             print(f"\nMLflow Run ID: {run_id}")
 
