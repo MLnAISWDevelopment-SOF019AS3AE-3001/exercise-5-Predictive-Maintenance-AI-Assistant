@@ -40,13 +40,13 @@ def build_models():
         "random_forest": RandomForestClassifier(
             n_estimators=100,
             random_state=RANDOM_STATE,
-            n_jobs=-1,
+            n_jobs=1,
         ),
         "random_forest_balanced": RandomForestClassifier(
             n_estimators=100,
             class_weight="balanced",
             random_state=RANDOM_STATE,
-            n_jobs=-1,
+            n_jobs=1,
         ),
         "gradient_boosting": GradientBoostingClassifier(
             n_estimators=100,
