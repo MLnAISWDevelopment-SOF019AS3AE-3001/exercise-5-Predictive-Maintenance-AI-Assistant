@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: predictive-maintenance-training-
+  annotations: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24, pipelines.kubeflow.org/pipeline_compilation_time: '2026-12-05T12:15:26.345835',
+    pipelines.kubeflow.org/pipeline_spec: '{"description": "Train and evaluate predictive
+      maintenance models.", "inputs": [{"name": "training_image", "type": "String"},
+      {"default": "logistic_regression", "name": "model_name", "optional": true, "type":
+      "String"}, {"default": "http://mlflow.mlflow.svc.cluster.local:5000", "name":
+      "mlflow_tracking_uri", "optional": true, "type": "String"}, {"default": "http://mlflow-minio-service.mlflow.svc.cluster.local:9000",
+      "name": "mlflow_s3_endpoint_url", "optional": true, "type": "String"}], "name":
+      "predictive-maintenance-training"}'}
+  labels: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24}
+spec:
+  entrypoint: predictive-maintenance-training
+  templates:
+  - name: predictive-maintenance-training
+    inputs:
+      parameters:
+      - {name: mlflow_s3_endpoint_url}
+      - {name: mlflow_tracking_uri}
+      - {name: model_name}
+      - {name: training_image}
+    dag:
+      tasks:
+      - name: train-predictive-maintenance
+        template: train-predictive-maintenance
+        arguments:
+          parameters:
+          - {name: mlflow_s3_endpoint_url, value: '{{inputs.parameters.mlflow_s3_endpoint_url}}'}
+          - {name: mlflow_tracking_uri, value: '{{inputs.parameters.mlflow_tracking_uri}}'}
+          - {name: model_name, value: '{{inputs.parameters.model_name}}'}
+          - {name: training_image, value: '{{inputs.parameters.training_image}}'}
+  - name: train-predictive-maintenance
+    container:
+      args: [--model, '{{inputs.parameters.model_name}}', --log-mlflow]
+      command: [python, -m, ml.train]
+      env:
+      - {name: MLFLOW_TRACKING_URI, value: '{{inputs.parameters.mlflow_tracking_uri}}'}
+      - {name: MLFLOW_S3_ENDPOINT_URL, value: '{{inputs.parameters.mlflow_s3_endpoint_url}}'}
+      image: '{{inputs.parameters.training_image}}'
+    inputs:
+      parameters:
+      - {name: mlflow_s3_endpoint_url}
+      - {name: mlflow_tracking_uri}
+      - {name: model_name}
+      - {name: training_image}
+    metadata:
+      labels:
+        pipelines.kubeflow.org/kfp_sdk_version: 1.8.24
+        pipelines.kubeflow.org/pipeline-sdk-type: kfp
+        pipelines.kubeflow.org/enable_caching: "true"
+      annotations: {pipelines.kubeflow.org/max_cache_staleness: P0D}
+  arguments:
+    parameters:
+    - {name: training_image}
+    - {name: model_name, value: logistic_regression}
+    - {name: mlflow_tracking_uri, value: 'http://mlflow.mlflow.svc.cluster.local:5000'}
+    - {name: mlflow_s3_endpoint_url, value: 'http://mlflow-minio-service.mlflow.svc.cluster.local:9000'}
+  serviceAccountName: pipeline-runner
