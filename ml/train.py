@@ -1,6 +1,6 @@
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.pipeline import Pipeline
 import argparse
 
@@ -47,6 +47,12 @@ def build_models():
             class_weight="balanced",
             random_state=RANDOM_STATE,
             n_jobs=-1,
+        ),
+        "gradient_boosting": GradientBoostingClassifier(
+            n_estimators=100,
+            learning_rate=0.1,
+            max_depth=3,
+            random_state=RANDOM_STATE,
         ),
     }
 
@@ -129,12 +135,15 @@ def main():
 
     for name, model in models.items():
         scale_numerical = not isinstance(
-            model, RandomForestClassifier
+            model, 
+            (
+                RandomForestClassifier, GradientBoostingClassifier,
+            ),
         )
         pipeline = build_pipeline(
             model, scale_numerical=scale_numerical,
         )
-        
+
         pipeline, metrics, confusion = train_model(
             pipeline,
             X_train,
