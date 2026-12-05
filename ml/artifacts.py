@@ -16,7 +16,10 @@ def save_model_artifacts(
     model_name,
     metrics,
     output_dir,
+    threshold=None,
 ):
+    if threshold is not None and not 0.0 <= threshold <= 1.0:
+        raise ValueError("Threshold must be between 0 and 1")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -31,6 +34,7 @@ def save_model_artifacts(
         "target": TARGET_COLUMN,
         "random_state": RANDOM_STATE,
         "sklearn_version": sklearn.__version__,
+        "classification_threshold": threshold,
         "metrics": metrics,
     }
 
