@@ -1,0 +1,13 @@
+**
+!requirements-training.txt
+!ml/
+!ml/**
+!data/
+!data/raw/
+!data/raw/ai4i2020.csv
+
+**/__pycache__/
+**/*.pyc
+**/.ipynb_checkpoints/
+**/.env
+**/.env.*
