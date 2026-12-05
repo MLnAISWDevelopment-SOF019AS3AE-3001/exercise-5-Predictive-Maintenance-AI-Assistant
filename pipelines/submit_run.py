@@ -1,0 +1,72 @@
+import argparse
+
+import kfp
+
+from pipelines.pipeline_definition import (
+    predictive_maintenance_pipeline,
+)
+
+
+KFP_ENDPOINT = "http://127.0.0.1:8081"
+
+EXPERIMENT_NAME = "exercise-5-predictive-maintenance"
+
+SUPPORTED_MODELS = [
+    "dummy_classifier",
+    "logistic_regression",
+    "logistic_regression_balanced",
+]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--model",
+        choices=SUPPORTED_MODELS,
+        default="logistic_regression",
+    )
+
+    parser.add_argument(
+        "--endpoint",
+        default=KFP_ENDPOINT,
+    )
+
+    parser.add_argument(
+        "--submit",
+        action="store_true",
+        help="Submit the pipeline to Kubeflow",
+    )
+
+    args = parser.parse_args()
+
+    run_name = f"predictive-maintenance-{args.model}"
+
+    arguments = {
+        "model_name": args.model,
+    }
+
+    print(f"Kubeflow endpoint: {args.endpoint}")
+    print(f"Experiment: {EXPERIMENT_NAME}")
+    print(f"Run name: {run_name}")
+    print(f"Arguments: {arguments}")
+
+    if not args.submit:
+        print("Dry run: no pipeline submitted.")
+        return
+
+    client = kfp.Client(host=args.endpoint)
+
+    run = client.create_run_from_pipeline_func(
+        pipeline_func=predictive_maintenance_pipeline,
+        arguments=arguments,
+        run_name=run_name,
+        experiment_name=EXPERIMENT_NAME,
+        enable_caching=False,
+    )
+
+    print(f"Pipeline run ID: {run.run_id}")
+
+
+if __name__ == "__main__":
+    main()
