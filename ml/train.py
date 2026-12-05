@@ -75,11 +75,26 @@ def build_pipeline(model, scale_numerical=True):
         ]
     )
 
-def train_model(pipeline, X_train, y_train, X_val, y_val):
+
+def train_model(
+    pipeline,
+    X_train,
+    y_train,
+    X_val,
+    y_val,
+    threshold=None,
+):
+    if threshold is not None and not 0.0 <= threshold <= 1.0:
+        raise ValueError("Threshold must be between 0 and 1")
+
     pipeline.fit(X_train, y_train)
 
-    y_pred = pipeline.predict(X_val)
     y_proba = pipeline.predict_proba(X_val)[:, 1]
+
+    if threshold is None:
+        y_pred = pipeline.predict(X_val)
+    else:
+        y_pred = (y_proba >= threshold).astype(int)
 
     metrics = calculate_metrics(
         y_val, y_pred, y_proba
@@ -90,6 +105,7 @@ def train_model(pipeline, X_train, y_train, X_val, y_val):
     )
 
     return pipeline, metrics, confusion
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -112,7 +128,17 @@ def main():
         action="store_true",
         help="Save trained model artifacts to MLflow",
     )
+
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Custom classification threshold between 0 and 1",
+    )
     args = parser.parse_args()
+
+    if args.threshold is not None and not 0.0 <= args.threshold <= 1.0:
+        parser.error("--threshold must be between 0 and 1")
 
     if args.log_artifacts and not args.log_mlflow:
         parser.error("--log-artifacts requires --log-mlflow")
@@ -156,10 +182,15 @@ def main():
             y_train,
             X_val,
             y_val,
+            threshold=args.threshold,
         )
 
         print(f"\nModel: {name}")
-
+        
+        print(
+            f"Classification threshold: "
+            f"{args.threshold if args.threshold is not None else 'default'}"
+        )
         print("\nMetrics:")
         for metric, value in metrics.items():
             print(f"{metric}: {value:.4f}")
