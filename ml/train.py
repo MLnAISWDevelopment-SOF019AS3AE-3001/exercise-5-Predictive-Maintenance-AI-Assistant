@@ -83,7 +83,15 @@ def main():
         help="Train a specific model",
     )
 
+    parser.add_argument(
+        "--log-artifacts",
+        action="store_true",
+        help="Save trained model artifacts to MLflow",
+    )
     args = parser.parse_args()
+
+    if args.log_artifacts and not args.log_mlflow:
+        parser.error("--log-artifacts requires --log-mlflow")
 
     if args.log_mlflow:
         configure_mlflow()
@@ -136,7 +144,8 @@ def main():
                 confusion=confusion,
                 train_size=len(X_train),
                 validation_size=len(X_val),
-            )
+                log_artifacts=args.log_artifacts,
+        )
 
             print(f"\nMLflow Run ID: {run_id}")
 
