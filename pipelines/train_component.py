@@ -1,3 +1,4 @@
+
 from kfp import dsl
 from kubernetes.client import V1EnvVar
 
@@ -8,6 +9,7 @@ def train_component(
     mlflow_tracking_uri,
     mlflow_s3_endpoint_url,
     log_artifacts=False,
+    threshold=None,
 ):
     arguments = [
         "--model", model_name,
@@ -16,6 +18,9 @@ def train_component(
 
     if log_artifacts:
         arguments.append("--log-artifacts")
+
+    if threshold is not None:
+        arguments.extend(["--threshold", threshold])
 
     return dsl.ContainerOp(
         name="train-predictive-maintenance",
