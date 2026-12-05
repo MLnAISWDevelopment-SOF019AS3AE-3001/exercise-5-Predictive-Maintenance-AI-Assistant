@@ -21,3 +21,29 @@ def configure_mlflow():
     mlflow.set_experiment(experiment_id=experiment.experiment_id)
 
     return experiment
+
+def log_experiment(
+    model_name,
+    pipeline,
+    metrics,
+    confusion,
+    train_size,
+    validation_size,
+):
+    classifier = pipeline.named_steps["classifier"]
+
+    with mlflow.start_run(run_name=model_name) as run:
+
+        mlflow.log_param("model_name", model_name)
+        mlflow.log_param("train_size", train_size)
+        mlflow.log_param("validation_size", validation_size)
+
+        mlflow.log_params(classifier.get_params())
+
+        mlflow.log_metrics(metrics)
+
+        mlflow.log_metrics(confusion)
+
+        run_id = run.info.run_id
+
+    return run_id
