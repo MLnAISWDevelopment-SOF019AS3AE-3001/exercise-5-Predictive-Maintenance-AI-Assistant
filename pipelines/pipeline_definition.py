@@ -9,7 +9,7 @@ from pipelines.train_component import train_component
     description="Train and evaluate predictive maintenance models.",
 )
 def predictive_maintenance_pipeline(
-    training_image: str = "ghcr.io/samir-bk/predictive-maintenance-training:v2-amd64",
+    training_image: str = "ghcr.io/samir-bk/predictive-maintenance-training:v3-amd64",
     model_name: str = "logistic_regression",
     mlflow_tracking_uri: str = "http://mlflow.mlflow.svc.cluster.local:5000",
     mlflow_s3_endpoint_url: str = "http://mlflow-minio-service.mlflow.svc.cluster.local:9000",
