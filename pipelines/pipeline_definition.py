@@ -1,4 +1,5 @@
 from kfp import dsl
+from kfp.aws import use_aws_secret
 
 from pipelines.train_component import train_component
 
@@ -18,6 +19,11 @@ def predictive_maintenance_pipeline(
         model_name=model_name,
         mlflow_tracking_uri=mlflow_tracking_uri,
         mlflow_s3_endpoint_url=mlflow_s3_endpoint_url,
+        log_artifacts=True,
+    )
+
+    training_task.apply(
+        use_aws_secret(secret_name="aws-secret")
     )
 
     training_task.execution_options.caching_strategy.max_cache_staleness = "P0D"
