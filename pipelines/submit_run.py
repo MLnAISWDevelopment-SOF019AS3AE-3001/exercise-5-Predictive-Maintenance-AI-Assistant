@@ -15,6 +15,9 @@ SUPPORTED_MODELS = [
     "dummy_classifier",
     "logistic_regression",
     "logistic_regression_balanced",
+    "random_forest",
+    "random_forest_balanced",
+    "gradient_boosting",
 ]
 
 
