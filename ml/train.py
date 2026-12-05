@@ -1,5 +1,6 @@
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 import argparse
 
@@ -35,6 +36,17 @@ def build_models():
             max_iter=1000,
             class_weight="balanced",
             random_state=RANDOM_STATE
+        ),
+        "random_forest": RandomForestClassifier(
+            n_estimators=100,
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
+        ),
+        "random_forest_balanced": RandomForestClassifier(
+            n_estimators=100,
+            class_weight="balanced",
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
         ),
     }
 
@@ -116,8 +128,13 @@ def main():
         }
 
     for name, model in models.items():
-        pipeline = build_pipeline(model)
-
+        scale_numerical = not isinstance(
+            model, RandomForestClassifier
+        )
+        pipeline = build_pipeline(
+            model, scale_numerical=scale_numerical,
+        )
+        
         pipeline, metrics, confusion = train_model(
             pipeline,
             X_train,
