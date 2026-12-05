@@ -7,15 +7,21 @@ def train_component(
     model_name,
     mlflow_tracking_uri,
     mlflow_s3_endpoint_url,
+    log_artifacts=False,
 ):
+    arguments = [
+        "--model", model_name,
+        "--log-mlflow",
+    ]
+
+    if log_artifacts:
+        arguments.append("--log-artifacts")
+
     return dsl.ContainerOp(
         name="train-predictive-maintenance",
         image=training_image,
         command=["python", "-m", "ml.train"],
-        arguments=[
-            "--model", model_name,
-            "--log-mlflow",
-        ],
+        arguments=arguments,
     ).add_env_variable(
         V1EnvVar(
             name="MLFLOW_TRACKING_URI",
