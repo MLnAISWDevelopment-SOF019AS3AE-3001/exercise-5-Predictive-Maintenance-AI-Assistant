@@ -38,7 +38,17 @@ def main():
         help="Submit the pipeline to Kubeflow",
     )
 
+    parser.add_argument(
+        "--namespace",
+        default=None,
+        help="Authorized Kubeflow execution namespace",
+    )
+
+
     args = parser.parse_args()
+
+    if args.submit and not args.namespace:
+        parser.error("--submit requires --namespace")
 
     run_name = f"predictive-maintenance-{args.model}"
 
@@ -50,6 +60,7 @@ def main():
     print(f"Experiment: {EXPERIMENT_NAME}")
     print(f"Run name: {run_name}")
     print(f"Arguments: {arguments}")
+    print(f"Namespace: {args.namespace}")
 
     if not args.submit:
         print("Dry run: no pipeline submitted.")
@@ -63,6 +74,7 @@ def main():
         run_name=run_name,
         experiment_name=EXPERIMENT_NAME,
         enable_caching=False,
+        namespace=args.namespace,
     )
 
     print(f"Pipeline run ID: {run.run_id}")
