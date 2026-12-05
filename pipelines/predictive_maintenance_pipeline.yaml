@@ -2,9 +2,9 @@ apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
   generateName: predictive-maintenance-training-
-  annotations: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24, pipelines.kubeflow.org/pipeline_compilation_time: '2026-12-05T13:37:45.479874',
+  annotations: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24, pipelines.kubeflow.org/pipeline_compilation_time: '2026-12-05T14:03:24.370573',
     pipelines.kubeflow.org/pipeline_spec: '{"description": "Train and evaluate predictive
-      maintenance models.", "inputs": [{"default": "ghcr.io/samir-bk/predictive-maintenance-training:v2-amd64",
+      maintenance models.", "inputs": [{"default": "ghcr.io/samir-bk/predictive-maintenance-training:v3-amd64",
       "name": "training_image", "optional": true, "type": "String"}, {"default": "logistic_regression",
       "name": "model_name", "optional": true, "type": "String"}, {"default": "http://mlflow.mlflow.svc.cluster.local:5000",
       "name": "mlflow_tracking_uri", "optional": true, "type": "String"}, {"default":
@@ -59,7 +59,7 @@ spec:
       annotations: {pipelines.kubeflow.org/max_cache_staleness: P0D}
   arguments:
     parameters:
-    - {name: training_image, value: 'ghcr.io/samir-bk/predictive-maintenance-training:v2-amd64'}
+    - {name: training_image, value: 'ghcr.io/samir-bk/predictive-maintenance-training:v3-amd64'}
     - {name: model_name, value: logistic_regression}
     - {name: mlflow_tracking_uri, value: 'http://mlflow.mlflow.svc.cluster.local:5000'}
     - {name: mlflow_s3_endpoint_url, value: 'http://mlflow-minio-service.mlflow.svc.cluster.local:9000'}
