@@ -1,6 +1,12 @@
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
+import argparse
+
+from ml.tracking import (
+    configure_mlflow,
+    log_experiment
+)
 
 from ml.config import RANDOM_STATE
 
@@ -62,8 +68,27 @@ def train_model(pipeline, X_train, y_train, X_val, y_val):
     return pipeline, metrics, confusion
 
 def main():
-    df = load_dataset()
+    parser = argparse.ArgumentParser()
 
+    parser.add_argument(
+        "--log-mlflow",
+        action="store_true",
+        help="Log experiments to the MLflow server",
+    )
+
+    parser.add_argument(
+        "--model",
+        choices=list(build_models().keys()),
+        default=None,
+        help="Train a specific model",
+    )
+
+    args = parser.parse_args()
+
+    if args.log_mlflow:
+        configure_mlflow()
+
+    df = load_dataset()
     X, y = select_features(df)
 
     (
@@ -76,6 +101,11 @@ def main():
     ) = split_dataset(X, y)
 
     models = build_models()
+
+    if args.model:
+        models = {
+            args.model: models[args.model]
+        }
 
     for name, model in models.items():
         pipeline = build_pipeline(model)
@@ -97,6 +127,18 @@ def main():
         print("\nConfusion Matrix:")
         for key, value in confusion.items():
             print(f"{key}: {value}")
+
+        if args.log_mlflow:
+            run_id = log_experiment(
+                model_name=name,
+                pipeline=pipeline,
+                metrics=metrics,
+                confusion=confusion,
+                train_size=len(X_train),
+                validation_size=len(X_val),
+            )
+
+            print(f"\nMLflow Run ID: {run_id}")
 
         print("-" * 50)
 
