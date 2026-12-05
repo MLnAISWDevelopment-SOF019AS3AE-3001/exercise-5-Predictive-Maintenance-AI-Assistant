@@ -2,14 +2,15 @@ apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
   generateName: predictive-maintenance-training-
-  annotations: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24, pipelines.kubeflow.org/pipeline_compilation_time: '2026-12-05T14:03:24.370573',
+  annotations: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24, pipelines.kubeflow.org/pipeline_compilation_time: '2026-12-05T14:35:01.849402',
     pipelines.kubeflow.org/pipeline_spec: '{"description": "Train and evaluate predictive
-      maintenance models.", "inputs": [{"default": "ghcr.io/samir-bk/predictive-maintenance-training:v3-amd64",
+      maintenance models.", "inputs": [{"default": "ghcr.io/samir-bk/predictive-maintenance-training:v4-amd64",
       "name": "training_image", "optional": true, "type": "String"}, {"default": "logistic_regression",
       "name": "model_name", "optional": true, "type": "String"}, {"default": "http://mlflow.mlflow.svc.cluster.local:5000",
       "name": "mlflow_tracking_uri", "optional": true, "type": "String"}, {"default":
       "http://mlflow-minio-service.mlflow.svc.cluster.local:9000", "name": "mlflow_s3_endpoint_url",
-      "optional": true, "type": "String"}], "name": "predictive-maintenance-training"}'}
+      "optional": true, "type": "String"}, {"default": "0.5", "name": "threshold",
+      "optional": true, "type": "Float"}], "name": "predictive-maintenance-training"}'}
   labels: {pipelines.kubeflow.org/kfp_sdk_version: 1.8.24}
 spec:
   entrypoint: predictive-maintenance-training
@@ -20,6 +21,7 @@ spec:
       - {name: mlflow_s3_endpoint_url}
       - {name: mlflow_tracking_uri}
       - {name: model_name}
+      - {name: threshold}
       - {name: training_image}
     dag:
       tasks:
@@ -30,10 +32,12 @@ spec:
           - {name: mlflow_s3_endpoint_url, value: '{{inputs.parameters.mlflow_s3_endpoint_url}}'}
           - {name: mlflow_tracking_uri, value: '{{inputs.parameters.mlflow_tracking_uri}}'}
           - {name: model_name, value: '{{inputs.parameters.model_name}}'}
+          - {name: threshold, value: '{{inputs.parameters.threshold}}'}
           - {name: training_image, value: '{{inputs.parameters.training_image}}'}
   - name: train-predictive-maintenance
     container:
-      args: [--model, '{{inputs.parameters.model_name}}', --log-mlflow, --log-artifacts]
+      args: [--model, '{{inputs.parameters.model_name}}', --log-mlflow, --log-artifacts,
+        --threshold, '{{inputs.parameters.threshold}}']
       command: [python, -m, ml.train]
       env:
       - {name: MLFLOW_TRACKING_URI, value: '{{inputs.parameters.mlflow_tracking_uri}}'}
@@ -50,6 +54,7 @@ spec:
       - {name: mlflow_s3_endpoint_url}
       - {name: mlflow_tracking_uri}
       - {name: model_name}
+      - {name: threshold}
       - {name: training_image}
     metadata:
       labels:
@@ -59,8 +64,9 @@ spec:
       annotations: {pipelines.kubeflow.org/max_cache_staleness: P0D}
   arguments:
     parameters:
-    - {name: training_image, value: 'ghcr.io/samir-bk/predictive-maintenance-training:v3-amd64'}
+    - {name: training_image, value: 'ghcr.io/samir-bk/predictive-maintenance-training:v4-amd64'}
     - {name: model_name, value: logistic_regression}
     - {name: mlflow_tracking_uri, value: 'http://mlflow.mlflow.svc.cluster.local:5000'}
     - {name: mlflow_s3_endpoint_url, value: 'http://mlflow-minio-service.mlflow.svc.cluster.local:9000'}
+    - {name: threshold, value: '0.5'}
   serviceAccountName: pipeline-runner
