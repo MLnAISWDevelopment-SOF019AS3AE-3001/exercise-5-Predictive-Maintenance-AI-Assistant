@@ -54,6 +54,12 @@ def build_models():
             max_depth=3,
             random_state=RANDOM_STATE,
         ),
+        "gradient_boosting_optimized": GradientBoostingClassifier(
+            n_estimators=300,
+            learning_rate=0.05,
+            max_depth=3,
+            random_state=RANDOM_STATE,
+        ),
     }
 
 def build_pipeline(model, scale_numerical=True):
