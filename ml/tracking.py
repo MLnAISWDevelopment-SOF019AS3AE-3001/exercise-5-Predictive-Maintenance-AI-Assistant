@@ -1,6 +1,10 @@
 import os
+from tempfile import TemporaryDirectory
 
 import mlflow
+
+from ml.artifacts import save_model_artifacts
+
 
 EXPERIMENT_NAME = "exercise-5-predictive-maintenance"
 
@@ -18,9 +22,12 @@ def configure_mlflow():
     if experiment is None:
         raise ValueError(f"Experiment '{EXPERIMENT_NAME}' not found.")
 
-    mlflow.set_experiment(experiment_id=experiment.experiment_id)
+    mlflow.set_experiment(
+        experiment_id=experiment.experiment_id
+    )
 
     return experiment
+
 
 def log_experiment(
     model_name,
@@ -29,6 +36,7 @@ def log_experiment(
     confusion,
     train_size,
     validation_size,
+    log_artifacts=False,
 ):
     classifier = pipeline.named_steps["classifier"]
 
@@ -41,8 +49,26 @@ def log_experiment(
         mlflow.log_params(classifier.get_params())
 
         mlflow.log_metrics(metrics)
-
         mlflow.log_metrics(confusion)
+
+        if log_artifacts:
+            with TemporaryDirectory() as directory:
+                model_path, metadata_path = save_model_artifacts(
+                    pipeline=pipeline,
+                    model_name=model_name,
+                    metrics=metrics,
+                    output_dir=directory,
+                )
+
+                mlflow.log_artifact(
+                    str(model_path),
+                    artifact_path="model",
+                )
+
+                mlflow.log_artifact(
+                    str(metadata_path),
+                    artifact_path="model",
+                )
 
         run_id = run.info.run_id
 
