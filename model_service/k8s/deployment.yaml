@@ -1,0 +1,78 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: predictive-maintenance-model
+  namespace: soft-dev-proj
+  labels:
+    app: predictive-maintenance-model
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: predictive-maintenance-model
+
+  template:
+    metadata:
+      labels:
+        app: predictive-maintenance-model
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: model-api
+
+          image: ghcr.io/samir-bk/predictive-maintenance-inference@sha256:ea3c2f6c94ce3ccb923932584addafaa1084ecfc13ad152e96ace13e5c820e0e
+
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
