@@ -92,6 +92,8 @@ The trained preprocessing pipeline and classifier were serialized together as `m
 
 The ML implementation passed 41 automated tests covering preprocessing, evaluation, model serialization, artifact validation and classification threshold behavior.
 
+The final implementation subsequently passed all 76 automated regression tests, including model inference, REST API endpoints, input validation and non-finite input handling.
+
 ## Limitations
 
 - The AI4I dataset is synthetic and may not represent real industrial operating conditions.
@@ -102,4 +104,4 @@ The ML implementation passed 41 automated tests covering preprocessing, evaluati
 - The classification threshold must be applied consistently during inference.
 - Real-world deployment would require additional validation, monitoring and domain-specific failure cost analysis.
 
-The model is suitable for demonstrating an ML-powered predictive maintenance assistant but
+The model is suitable for demonstrating an ML-powered predictive maintenance assistant but requires further validation before use in real industrial environments.
