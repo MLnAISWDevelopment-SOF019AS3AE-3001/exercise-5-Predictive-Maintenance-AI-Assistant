@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exercise-5-agent
+  namespace: ml-ai-niroj-104
+  labels:
+    app: exercise-5-agent
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"exercise-5-agent:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"agent\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exercise-5-agent
+  template:
+    metadata:
+      labels:
+        app: exercise-5-agent
+    spec:
+      containers:
+        - name: agent
+          image: exercise-5-agent:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DEMO_LLM_MODEL
+              value: google/gemma-4-31b-it
+            - name: AITTA_BASE_URL
+              value: https://aitta-api.csc.fi/openai/v1
+            - name: MCP_URL
+              value: http://exercise-5-mcp:8000
+            - name: AITTA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: exercise-2-aitta
+                  key: AITTA_API_KEY
+            - name: COURSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: exercise-5-access
+                  key: COURSE_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
