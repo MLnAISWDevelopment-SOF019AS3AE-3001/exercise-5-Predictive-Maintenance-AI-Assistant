@@ -214,3 +214,36 @@ def test_swagger_ui(api_client):
 
     assert response.status_code == 200
     assert "Swagger UI" in response.text
+
+@pytest.mark.parametrize(
+    "value",
+    ["NaN", "Infinity", "-Infinity", "1e999"],
+)
+def test_non_finite_input(api_client, value):
+    client, predictor, _ = api_client
+
+    payload = (
+        '{"type":"L",'
+        '"air_temperature":300.5,'
+        '"process_temperature":310.2,'
+        '"rotational_speed":1500,'
+        f'"torque":{value},'
+        '"tool_wear":120}'
+    )
+
+    response = client.post(
+        "/predict",
+        content=payload,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+
+    errors = response.json()["detail"]
+
+    assert len(errors) == 1
+    assert errors[0]["type"] == "finite_number"
+    assert errors[0]["loc"] == ["body", "torque"]
+    assert errors[0]["msg"] == "Input should be a finite number"
+
+    predictor.predict.assert_not_called()
