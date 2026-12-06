@@ -1,0 +1,5 @@
+-r requirements-ml.txt
+-r requirements-inference.txt
+
+pytest==9.2.0
+httpx2==2.18.0
