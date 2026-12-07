@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-team-model-access
+  namespace: soft-dev-proj
+spec:
+  podSelector:
+    matchLabels:
+      app: predictive-maintenance-model
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ml-ai-niroj-104
+          podSelector:
+            matchLabels:
+              app: exercise-5-mcp
+      ports:
+        - protocol: TCP
+          port: 8000

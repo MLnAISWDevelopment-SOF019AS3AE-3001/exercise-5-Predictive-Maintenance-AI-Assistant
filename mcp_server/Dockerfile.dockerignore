@@ -1,0 +1,10 @@
+**
+!mcp_server/
+!mcp_server/**
+!model_service/
+!model_service/__init__.py
+!model_service/schemas.py
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

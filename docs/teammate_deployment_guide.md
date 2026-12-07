@@ -32,8 +32,10 @@ The ML implementation provides:
 - model_service/k8s/deployment.yaml
 - model_service/k8s/service.yaml
 
-These files are available on the feature/ml branch until
-the remaining ML contributions are merged into main.
+The ML implementation and original agent/MCP contributions are merged into `main`.
+Enhanced agent tools, guardrails, history and operational scripts are on
+`feature/agent-enhancements` pending review and merge. See the
+[authorized deployment handover](../openshift/OPERATIONS.md) for the current plan.
 
 ## 3. Local Development
 
@@ -96,8 +98,10 @@ Expected prediction: 0.
 The reference client uses only Python standard library
 dependencies.
 
-The MCP developer can adapt the predict_machine_failure
-function and register it using the chosen MCP framework.
+The registered MCP prediction tool is already implemented in
+`mcp_server/predict_machine_failure.py` and `mcp_server/server.py`.
+Use the [agent integration guide](agent_api_integration.md) for backend setup;
+do not reimplement the model client from this reference example.
 
 The reference client is not a standalone MCP server.
 
@@ -150,7 +154,10 @@ Cross-namespace access is not yet configured or verified.
 
 ## 7. Required Teammate Deployment Information
 
-Before configuring cross-namespace access, provide:
+The repository targets namespace `ml-ai-niroj-104`, deployment `exercise-5-mcp`
+and source pod label `app=exercise-5-mcp`. These still require confirmation from
+Niroj's authorized account; repository configuration is not live verification.
+Before applying the prepared policy, confirm:
 
 - Rahti cluster address.
 - Kubernetes namespace.
@@ -182,8 +189,8 @@ an alternative connectivity arrangement is required.
 
 ## 8. MCP Deployment Configuration
 
-After network access is configured, set the following
-environment variable in the MCP deployment:
+The repository MCP deployment already configures the following variable. Verify
+the actual teammate deployment rather than overwriting it without approval:
 
 ```yaml
 env:
@@ -199,33 +206,21 @@ to the model service.
 
 ## 9. Cross-Namespace Connectivity Verification
 
-After the network policy is configured, test connectivity
-from the actual MCP application pod.
+After source confirmation and policy-application approval, Niroj runs:
 
-Replace MCP_DEPLOYMENT with the real deployment name.
-
-```bash
-oc exec deployment/MCP_DEPLOYMENT -- python -c \
-"import os, urllib.request; print(urllib.request.urlopen(os.environ['MODEL_API_URL'] + '/health', timeout=10).read().decode())"
+```sh
+sh scripts/check_model_connectivity.sh
 ```
 
-This command assumes the MCP container includes Python.
+This enters an actual `exercise-5-mcp` deployment pod in `ml-ai-niroj-104`, verifies
+`MODEL_API_URL`, resolves the model DNS name, checks `/health` and submits both
+normal and high-risk predictions. It validates their expected results without
+Aitta or exposed credentials. See [OPERATIONS](../openshift/OPERATIONS.md) for
+permissions, egress review, ordered deployment, rollback and live verification.
 
-Expected result:
-
-```json
-{
-  "status": "healthy",
-  "model_loaded": true,
-  "model_name": "gradient_boosting_optimized"
-}
-```
-
-A successful health check must be followed by an actual
-prediction request from the consuming application.
-
-Cross-namespace integration is complete only after both
-requests succeed from the intended MCP pod.
+The policy in `model_service/k8s/networkpolicy.yaml` is prepared and server-dry-run
+validated, but remains unapplied. Cross-namespace access is not verified until the
+actual MCP-pod checks pass. No model public Route is required.
 
 ## 10. Integration Responsibilities
 
@@ -254,7 +249,10 @@ Frontend:
 These are component responsibilities rather than a
 replacement for the team's agreed task allocation.
 
-## 11. Integration Acceptance Checklist
+## 11. Live Integration Acceptance Checklist
+
+These boxes refer to enhanced **production** integration, not the passing local
+backend/model tests. Keep them unchecked until the actual deployment is verified.
 
 - [ ] MCP server can reach the model service.
 - [ ] Normal prediction returns class 0.
@@ -282,6 +280,10 @@ These commands remove only the local development container.
 They do not affect the deployed CSC Rahti model service.
 
 ## 13. Related Documentation
+
+- [Agent API, local setup and test commands](agent_api_integration.md)
+- [Authorized deployment and rollback](../openshift/OPERATIONS.md)
+- [Requirement evidence and outstanding acceptance](requirements_evidence.md)
 
 - [API integration guide](model_api_integration.md)
 - [Model evaluation](model_evaluation.md)
