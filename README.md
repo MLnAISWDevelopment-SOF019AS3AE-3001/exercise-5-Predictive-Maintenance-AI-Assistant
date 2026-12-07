@@ -2,7 +2,16 @@
 
 ## Team
 
+Team roster and presentation responsibilities are awaiting confirmation. Git history
+preserves the original agent/MCP contributions and subsequent ML/backend work.
+
 ## Why this problem
+
+Predictive maintenance connects measurable operating conditions with maintenance
+review. This project demonstrates how a trained failure classifier can support a
+conversational assistant while keeping predictions grounded in model results.
+The synthetic dataset makes this an educational demonstration, not an industrial
+safety system or a predictor of exact failure times.
 
 ## Model
 
@@ -160,9 +169,95 @@ for autonomous industrial safety decisions.
 
 ## Application
 
+The backend adapts the Exercise 4-style agent pattern to this predictive-maintenance
+study: FastAPI chat endpoint, Aitta-compatible LLM client, bounded tool loop, MCP
+server, password authentication and execution traces. It extends Niroj's existing
+agent/MCP implementation rather than replacing it. The model runs as a separate
+inference API; the agent image contains validation contracts, not trained artifacts.
+There is no runtime dependency on the older Exercise 4 deployments.
+
+The implemented assessment path is user measurements → strict validation → agent
+→ MCP prediction tool → trained model → validated prediction → maintenance tool
+→ deterministic grounded answer. General in-scope explanations use bounded
+responses without unnecessary prediction calls. Optional client-supplied history
+supports collecting measurements across turns; there is no server-side memory.
+
+Verified locally: both linux/amd64 backend images, real Streamable HTTP sessions,
+mocked LLM integration and actual trained-model container integration. The trained
+model is deployed on Rahti and its health has been verified. Enhanced agent/MCP
+Rahti rollout, cross-namespace model access, live Aitta execution and actual frontend
+integration remain pending. No public application URL is claimed.
+
+The intended frontend uses a server-side proxy to `POST /chat/query` and keeps the
+course password server-side. Frontend source and its deployment were not available
+in this repository. Backend readiness does not establish a working full application.
+
+- [Agent API, local setup and test commands](docs/agent_api_integration.md)
+- [Target architecture and assessment sequence](docs/architecture.md)
+- [Authorized Rahti deployment and rollback](openshift/OPERATIONS.md)
+- [Course requirement evidence and verification status](docs/requirements_evidence.md)
+- [Presentation and demonstration guide](docs/presentation_guide.md)
+
 ## Tools
 
+Exactly two tools are exposed by the MCP server:
+
+| Tool | Purpose and required inputs | Returned result |
+|---|---|---|
+| `predict_machine_failure` | Calls the deployed trained model with flat fields: `type` (L/M/H), `air_temperature` (K), `process_temperature` (K), `rotational_speed` (RPM), `torque` (Nm), `tool_wear` (minutes). Temperatures must be positive; other numbers nonnegative and finite. | JSON text containing `prediction`, `failure_probability`, `classification_threshold`, `model_name`. The model's existing response contract is preserved. |
+| `calculate_maintenance_priority` | Applies deterministic educational bands to one finite numerical `failure_probability` in [0, 1]. | Structured content and matching JSON text containing `failure_probability`, `priority`, `recommended_action`, `inspection_recommended`, `explanation`. |
+
+| Probability band | Priority | Recommended action | Inspection recommended |
+|---|---|---|---|
+| 0 ≤ p < 0.10 | LOW | Continue routine monitoring. | No |
+| 0.10 ≤ p < 0.25 | MODERATE | Review operating conditions and increase monitoring. | No |
+| 0.25 ≤ p < 0.75 | HIGH | Arrange a maintenance inspection. | Yes |
+| 0.75 ≤ p ≤ 1 | CRITICAL | Request prompt assessment by a qualified maintenance technician. | Yes |
+
+Estimate mode requires both tools. A successful current-request prediction is
+validated before maintenance can run. The maintenance arguments must contain the
+exact model-returned probability, not a user assertion or an LLM estimate. If the
+LLM stops after prediction, the backend completes maintenance with the trusted
+stored probability. Actual calls, arguments, results and errors remain in the trace.
+
+These maintenance bands are illustrative educational rules, not scientifically
+validated industrial safety thresholds. They do not replace the model's returned
+classification or its classification threshold of 0.25. Independent callers can
+use the deterministic MCP tool directly; model-probability provenance for machine
+assessments is enforced by the agent harness.
+
 ## Guardrails
+
+- Scope is limited to predictive maintenance, machine measurements and this model.
+  General replies follow bounded explanatory paths; unrelated requests are declined.
+- Conservative parsing accepts explicit field/value text with units or model-field
+  JSON. Missing values are requested, ambiguous units are clarified and measurements
+  must pass the shared strict `PredictionRequest` schema. No implicit unit conversion
+  or invented sensor values is permitted.
+- Tool arguments must equal the user's validated measurements. MCP middleware
+  validates raw arguments before SDK coercion/filtering, rejecting numerical strings,
+  booleans, extra fields, invalid ranges and nonfinite numbers.
+- Successful prediction results must pass `PredictionResponse` validation. Maintenance
+  must follow a successful prediction in the current request and use its exact
+  probability. Its structured response must match the deterministic maintenance rules.
+- Tool names must be offered and authorized for the current mode. Both required
+  tools must be discovered. The LLM/tool loop is bounded to four LLM rounds.
+- Assessments are rendered from validated tool results, never unrestricted LLM prose.
+  Failed or malformed tools produce an honest failure answer, not a replacement
+  prediction. `model-alone` mode has no tools and cannot assess a machine.
+- Optional history permits only user/assistant roles, at most 20 messages, 4000
+  characters per message and 20000 total history characters. Only user messages
+  establish measurements. Assistant history cannot establish a tool result. Conflicts
+  require explicit corrections; new-machine resets discard previous measurements.
+  Unclear machine identity blocks merging. Raw assistant history is not sent to the LLM.
+- The synthetic dataset does not establish real-world calibrated failure risk,
+  machine safety, exact failure timing or remaining useful life. Maintenance actions
+  are educational suggestions for human review.
+
+These are tested backend checks plus prompt instructions, not a claim of universal
+prompt-injection protection. Conservative parsing and bounded explanations limit
+conversational flexibility. Authentication is a shared course password, not a full
+user/tenant authorization system. Live Aitta/frontend verification is still pending.
 
 ## Experiments
 
