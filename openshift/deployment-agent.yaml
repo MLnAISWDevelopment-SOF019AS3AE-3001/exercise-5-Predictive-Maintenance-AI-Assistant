@@ -24,16 +24,16 @@ spec:
             - containerPort: 8000
           env:
             - name: DEMO_LLM_MODEL
-              value: google/gemma-4-31b-it
+              value: nvidia/nemotron-3.5-lightning:free
             - name: AITTA_BASE_URL
-              value: https://aitta-api.csc.fi/openai/v1
+              value: https://openrouter.ai/api/v1
             - name: MCP_URL
               value: http://exercise-5-mcp:8000
             - name: AITTA_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: exercise-2-aitta
-                  key: AITTA_API_KEY
+                  name: exercise-5-openrouter
+                  key: OPENROUTER_API_KEY
             - name: COURSE_PASSWORD
               valueFrom:
                 secretKeyRef:
