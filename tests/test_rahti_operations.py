@@ -50,8 +50,15 @@ def infrastructure():
     return resources
 
 
-def test_preflight_is_read_only(monkeypatch):
+@pytest.mark.parametrize("base,allowed", [
+    ("https://aitta-api.csc.fi/openai/v1", True),
+    ("https://openrouter.ai/api/v1", True),
+    ("https://example.invalid/openai/v1", False),
+])
+def test_preflight_is_read_only(monkeypatch, base, allowed):
     resources = infrastructure()
+    env = resources["deployment", "exercise-5-agent"]["spec"]["template"]["spec"]["containers"][0]["env"]
+    next(entry for entry in env if entry["name"] == "AITTA_BASE_URL")["value"] = base
     calls = []
     def fake(*args, obj=False):
         calls.append(args)
@@ -68,6 +75,11 @@ def test_preflight_is_read_only(monkeypatch):
             return {"items": []}
         return "secret/existing-reference"
     monkeypatch.setattr(deploy, "oc", fake)
+    if not allowed:
+        with pytest.raises(RuntimeError, match="Unexpected chat provider"):
+            deploy.preflight()
+        assert all(c[0] in ("whoami", "auth", "get") for c in calls)
+        return
     snapshot = deploy.preflight()
     assert set(snapshot["services"]) == set(deploy.SERVICES)
     assert all(c[0] in ("whoami", "auth", "get") for c in calls)
@@ -172,7 +184,12 @@ def test_live_result_checker_rejects_bad_trace(change):
 def test_manifest_changes_are_minimal():
     docs = list(yaml.safe_load_all((ROOT / "openshift/buildconfigs.yaml").read_text()))
     for bc in (d for d in docs if d["kind"] == "BuildConfig"):
-        assert bc["spec"]["source"]["git"]["ref"] == "feature/agent-enhancements"
+        assert bc["spec"]["source"]["git"]["uri"] == deploy.REPO
+        assert bc["spec"]["source"]["git"]["ref"] == {
+            "exercise-5-mcp": "feature/agent-enhancements",
+            "exercise-5-agent": "main",
+            "exercise-5-web": "feature/frontend",
+        }[bc["metadata"]["name"]]
         assert bc["metadata"]["namespace"] == deploy.NAMESPACE
     policy = yaml.safe_load((ROOT / "model_service/k8s/networkpolicy.yaml").read_text())
     source = policy["spec"]["ingress"][0]["from"]
@@ -194,7 +211,8 @@ def test_rollback_restores_images_without_builds_or_unpausing(monkeypatch):
     assert all("triggers" not in str(c) for c in calls if c[0] == "patch")
 
 
-def test_live_verifier_redacts_credentials_and_limits_requests(monkeypatch, capsys):
+@pytest.mark.parametrize("base", ["https://aitta-api.csc.fi/openai/v1", "https://openrouter.ai/api/v1"])
+def test_live_verifier_redacts_credentials_and_limits_requests(monkeypatch, capsys, base):
     import io
     from mcp_server.calculate_maintenance_priority import calculate_maintenance_priority
     from api.guardrails import render_assessment
@@ -202,7 +220,7 @@ def test_live_verifier_redacts_credentials_and_limits_requests(monkeypatch, caps
     password, key = "fixture-password-only", "fixture-api-key-only"
     monkeypatch.setenv("COURSE_PASSWORD", password)
     monkeypatch.setenv("AITTA_API_KEY", key)
-    monkeypatch.setenv("AITTA_BASE_URL", "https://aitta-api.csc.fi/openai/v1")
+    monkeypatch.setenv("AITTA_BASE_URL", base)
     requests = []
     class Response(io.BytesIO):
         status = 200

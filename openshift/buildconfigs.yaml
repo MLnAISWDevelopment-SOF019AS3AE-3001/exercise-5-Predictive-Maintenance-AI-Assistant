@@ -50,7 +50,7 @@ spec:
     type: Git
     git:
       uri: https://github.com/MLnAISWDevelopment-SOF019AS3AE-3001/exercise-5-Predictive-Maintenance-AI-Assistant.git
-      ref: feature/agent-enhancements
+      ref: main
   strategy:
     type: Docker
     dockerStrategy:

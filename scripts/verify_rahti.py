@@ -1,6 +1,6 @@
 """Limited live checks inside the existing agent pod; credentials never leave it.
 
-Default action prints help. --execute-live authorizes three Aitta-backed assessments
+Default action prints help. --execute-live authorizes three provider-backed assessments
 (normal, high-risk, history). Other cases do not invoke LLM inference.
 Run only after authorized deployment and model connectivity verification.
 """
@@ -59,7 +59,9 @@ def in_pod():
     password = os.environ.get("COURSE_PASSWORD", "").strip()
     if not password or not os.environ.get("AITTA_API_KEY", "").strip():
         raise RuntimeError("Required agent credentials are not configured")
-    if os.environ.get("AITTA_BASE_URL", "").rstrip("/") != "https://aitta-api.csc.fi/openai/v1":
+    if os.environ.get("AITTA_BASE_URL", "").rstrip("/") not in {
+        "https://aitta-api.csc.fi/openai/v1", "https://openrouter.ai/api/v1",
+    }:
         raise RuntimeError("Refuse live verification against an unexpected LLM endpoint")
     evidence = []
     def request(label, payload=None, authenticated=True):

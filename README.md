@@ -87,6 +87,10 @@ Users provide machine operating measurements through a conversational interface.
 User input → AI Agent → MCP Tools → ML Model → Maintenance Recommendation
 
 The backend supports input validation, multi-turn conversations and grounded responses based on actual model predictions.
+Natural-language inputs can include ordinary sentences and explicit units.
+`Correction:` updates supplied measurements, while `New machine assessment:`
+clears measurements from the previous machine. General maintenance questions use
+the configured language model without calling prediction tools in either mode.
 
 ### Running application
 
@@ -142,6 +146,25 @@ All eight live backend cases passed with the OpenRouter configuration:
 | Unrelated question | Passed, declines the request |
 | Model-alone assessment | Passed, gives no prediction |
 
+We then ran 35 requests from our team's wider checklist through the public
+frontend. The functional checks passed for natural-language and JSON predictions,
+four-turn measurement collection, corrections, new-machine resets, contextual
+questions in both modes and guardrails. Prediction results matched direct model
+API calls, including the corrected and replacement machine inputs.
+
+Reviewing the generated explanations led to a small prompt correction to clarify
+the model's limits and tell Model alone users to switch to Estimate for predictions.
+The final prompt passed a fresh end-to-end prediction and two contextual checks,
+including the instruction to switch from Model alone to Estimate. The next check
+stopped when OpenRouter reported its free daily quota was exhausted (HTTP 429).
+The remaining final-prompt checks need rerunning after the quota resets. The app
+reports the provider problem without fabricating a prediction. Provider failures
+are also simulated locally rather than deliberately interrupting the live service.
+
+The agent logs record LLM requests and successful responses for both explanation
+and assessment turns, without logging prompts or credentials. Input clarification,
+scope refusals and invalid measurements are handled before LLM calls.
+
 The successful assessment traces contain `predict_machine_failure` followed by
 `calculate_maintenance_priority`, both with `is_error: false`. The maintenance
 tool receives the exact probability from the model.
@@ -151,11 +174,11 @@ normal assessment through the web proxy, chat provider, MCP and trained model.
 This was an automated HTTP check, not a claim that every browser interaction
 has been manually tested.
 
-The original deployment and verification scripts assume the Aitta URL. Their
-endpoint checks need a provider-aware update before reuse with OpenRouter.
-For this verification, a temporary copy of the verifier explicitly checked the
-OpenRouter URL. Backend image/build triggers remain paused from the ordered
-deployment handover; review the saved settings before restoring them.
+The deployment and verification scripts accept the Aitta and OpenRouter API URLs
+and reject unexpected provider endpoints. The agent BuildConfig now uses `main`;
+the deployment helper pins builds to the reviewed commit supplied by the operator.
+Backend image/build triggers remain paused from the ordered deployment handover;
+review the saved settings before restoring them.
 
 ## Tools
 

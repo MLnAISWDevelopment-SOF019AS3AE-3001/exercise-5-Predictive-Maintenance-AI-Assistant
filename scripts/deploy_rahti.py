@@ -121,9 +121,13 @@ def preflight():
         c = containers[0]
         envs = {e["name"]: e for e in c.get("env", [])}
         expected_urls = ({"MODEL_API_URL": "http://predictive-maintenance-model.soft-dev-proj.svc.cluster.local:8000"}
-                         if role == "mcp" else {"MCP_URL": "http://exercise-5-mcp:8000", "AITTA_BASE_URL": "https://aitta-api.csc.fi/openai/v1"})
+                         if role == "mcp" else {"MCP_URL": "http://exercise-5-mcp:8000"})
         if any(envs.get(key, {}).get("value", "").rstrip("/") != value for key, value in expected_urls.items()):
             raise RuntimeError(f"Review service URL configuration for {name}; no changes made")
+        if role == "agent" and envs.get("AITTA_BASE_URL", {}).get("value", "").rstrip("/") not in {
+            "https://aitta-api.csc.fi/openai/v1", "https://openrouter.ai/api/v1",
+        }:
+            raise RuntimeError("Unexpected chat provider URL; no changes made")
         if role == "agent" and any("secretKeyRef" not in envs.get(key, {}).get("valueFrom", {}) for key in ("AITTA_API_KEY", "COURSE_PASSWORD")):
             raise RuntimeError("Agent credentials must use existing secretKeyRef entries")
         for tier in ("limits", "requests"):
@@ -192,7 +196,7 @@ def deploy(commit, snapshot, directory):
     for name in SERVICES:
         suspend(name)  # Prevent ConfigChange/ImageChange races while updating sources.
     for name in SERVICES:  # MCP first, then agent; never touch the model deployment.
-        patch("bc", name, {"spec": {"source": {"git": {"ref": "feature/agent-enhancements"}}}})
+        patch("bc", name, {"spec": {"source": {"git": {"ref": commit}}}})
         build_name = oc("start-build", name, "--commit=" + commit, "-o", "name")
         oc("wait", "--for=jsonpath={.status.phase}=Complete", build_name, "--timeout=600s")
         build = get("build", build_name.split("/")[-1])
