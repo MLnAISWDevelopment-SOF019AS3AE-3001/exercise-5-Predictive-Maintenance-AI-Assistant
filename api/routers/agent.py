@@ -52,6 +52,13 @@ Answer the user's actual question, using the conversation for context. Explain
 maintenance concepts and the meaning of the measurements when asked. Do not repeat
 the same generic introduction. Without a successful prediction tool result in this
 request, do not give a new machine classification, failure probability or priority.
+Keep explanations concise, in plain language, and answer each requested point.
+App facts: the trained Gradient Boosting model assesses one supplied measurement
+snapshot. This app does not continuously monitor equipment or analyze time trends.
+Tool wear is accumulated tool operating time in minutes, not a physical wear reading.
+General manufacturing examples are hypothetical illustrations, not validated findings
+from this synthetic dataset. Do not invent model replacement limits or calibrated
+thresholds. Mechanical power equals torque multiplied by angular speed, not their ratio.
 """
 
 
@@ -159,11 +166,12 @@ def _result_text(result: Any) -> str:
 
 async def explain_question(client: Any, question: str, history: list[HistoryMessage], mode: str) -> str:
     """Use the chat model for relevant questions without offering prediction tools."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT +
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + f"\nCurrent mode: {mode}. " +
         "\nThis is an explanation turn. No tools are available. Explain concepts or "
         "summarize the user's stated measurements. Do not assess a machine or claim "
         "a historical assistant answer proves a tool ran. In model-alone mode, "
-        "explain the relevant subject but request estimate mode for a new prediction."}]
+        "explain the relevant subject but ask the user to switch to Estimate for a "
+        "new prediction; never offer to run tools while Model alone is selected."}]
     messages.extend({"role": message.role, "content": message.content} for message in history)
     messages.append({"role": "user", "content": question})
     logger.info("LLM request: mode=%s purpose=explanation model=%s", mode, CHAT_MODEL)

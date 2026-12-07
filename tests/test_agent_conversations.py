@@ -91,6 +91,7 @@ def test_context_questions_use_real_chat_path_without_tools(question, mode):
     llm.chat.completions.create.assert_awaited_once()
     kwargs = llm.chat.completions.create.call_args.kwargs
     assert kwargs["messages"][-1] == user(question)
+    assert f"Current mode: {mode}." in kwargs["messages"][0]["content"]
     assert "tools" not in kwargs
     session.call_tool.assert_not_called()
 
