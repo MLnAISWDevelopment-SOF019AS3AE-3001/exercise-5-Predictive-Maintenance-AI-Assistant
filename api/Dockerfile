@@ -7,6 +7,9 @@ COPY api/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api/ ./api/
+# Shared validation contracts only; no model artifacts or training dependencies.
+COPY model_service/__init__.py model_service/schemas.py ./model_service/
+COPY mcp_server/__init__.py mcp_server/calculate_maintenance_priority.py ./mcp_server/
 
 RUN useradd -u 1001 -g 0 -d /app -s /sbin/nologin appuser && \
     chgrp -R 0 /app && chmod -R g=u /app
