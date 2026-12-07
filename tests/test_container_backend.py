@@ -19,9 +19,9 @@ from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Opt-in Docker integration suite")
-AGENT_IMAGE = "predictive-agent:phase5-local"
-MCP_IMAGE = "predictive-mcp:phase5-local"
-REAL_IMAGE = "predictive-maintenance-inference:v1-amd64"
+AGENT_IMAGE = os.getenv("PM_TEST_AGENT_IMAGE", "predictive-agent:phase5-local")
+MCP_IMAGE = os.getenv("PM_TEST_MCP_IMAGE", "predictive-mcp:phase5-local")
+REAL_IMAGE = os.getenv("PM_TEST_MODEL_IMAGE", "predictive-maintenance-inference:v1-amd64")
 ROOT = Path(__file__).resolve().parents[1]
 NORMAL = dict(type="L", air_temperature=300.5, process_temperature=310.2,
               rotational_speed=1500, torque=45.5, tool_wear=120)
