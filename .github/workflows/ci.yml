@@ -1,0 +1,125 @@
+name: CI
+
+'on':
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MLFLOW_TRACKING_URI: file:///tmp/pm-ci-mlruns
+
+jobs:
+  workflows:
+    name: Workflow syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate GitHub Actions syntax with checksum-pinned actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+  ml:
+    name: ML and inference API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: |
+            requirements-test.txt
+            requirements-ml.txt
+            requirements-inference.txt
+      - name: Install original ML test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Check dependency compatibility
+        run: python -m pip check
+      - name: Run original ML and inference regression tests
+        run: >-
+          python -m pytest -q tests/test_preprocessing.py tests/test_model_service.py
+          tests/test_evaluation.py tests/test_artifacts.py tests/test_evaluate_final.py
+          tests/test_inference.py --junitxml=reports/ml.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ml-test-results
+          path: reports/ml.xml
+          retention-days: 7
+          if-no-files-found: warn
+
+  backend:
+    name: Agent, MCP and guardrails
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: |
+            requirements-agent-test.txt
+            api/requirements.txt
+            mcp_server/requirements.txt
+      - name: Install isolated backend dependencies
+        run: python -m pip install -r requirements-agent-test.txt
+      - name: Check dependency compatibility
+        run: python -m pip check
+      - name: Run backend tests with mocked external services
+        run: >-
+          python -m pytest -q tests/test_agent.py tests/test_conversation_history.py
+          tests/test_maintenance_priority.py tests/test_mcp_prediction.py
+          tests/test_mcp_integration.py tests/test_rahti_operations.py
+          --junitxml=reports/backend.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-test-results
+          path: reports/backend.xml
+          retention-days: 7
+          if-no-files-found: warn
+
+  required:
+    name: CI required
+    if: always()
+    needs: [workflows, ml, backend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python - <<'PY'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          assert all(job['result'] == 'success' for job in results.values()), results
+          PY
