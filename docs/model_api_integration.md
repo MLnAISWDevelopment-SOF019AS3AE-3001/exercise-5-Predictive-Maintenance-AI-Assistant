@@ -275,6 +275,9 @@ safety decisions.
 
 ## 12. Related Documentation
 
+- [Agent API and conversation history](agent_api_integration.md)
+- [Authorized cross-namespace deployment operations](../openshift/OPERATIONS.md)
+
 - [Model evaluation](model_evaluation.md)
 - [Deployment and production testing](model_deployment_testing.md)
 - [API implementation](../model_service/main.py)

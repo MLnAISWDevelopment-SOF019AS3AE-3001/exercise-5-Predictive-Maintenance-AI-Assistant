@@ -88,6 +88,9 @@ Review deployment logs without printing environment variables or secrets.
 
 ## Frontend connection handover
 
+The full [agent API/local setup guide](../docs/agent_api_integration.md) is the
+contract reference; [architecture](../docs/architecture.md) labels pending live paths.
+
 No frontend source/deployment was present in the inspected repository. Frontend
 location and connectivity are therefore unverified. Niroj/the frontend developer
 must supply the namespace and server pod/deployment. From that actual server pod:
