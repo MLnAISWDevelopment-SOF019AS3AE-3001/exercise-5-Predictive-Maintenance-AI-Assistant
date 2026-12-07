@@ -52,7 +52,7 @@ The model correctly classified 1,473 of 1,500 independent test samples and detec
 
 The trained model is served through a FastAPI REST API, containerized using Docker and deployed on CSC Rahti.
 
-The deployed model passed all 76 automated regression tests and successfully handled 200 requests during concurrent testing. Cross-namespace agent integration remains pending.
+The deployed model passed all 76 automated regression tests and successfully handled 200 requests during concurrent testing. Live checks now confirm that our MCP service can reach the model across namespaces and return both known test predictions.
 
 ### Limitations
 
@@ -75,7 +75,8 @@ Users provide machine operating measurements through a conversational interface.
 | Component | Technology |
 |---|---|
 | AI agent | FastAPI |
-| Language model | CSC Aitta – Gemma 4 |
+| Frontend | Next.js and React |
+| Language model | OpenRouter – `nvidia/nemotron-3.5-lightning:free` |
 | Tool integration | Model Context Protocol (MCP) |
 | Machine learning | scikit-learn |
 | Containerization | Docker |
@@ -86,6 +87,75 @@ Users provide machine operating measurements through a conversational interface.
 User input → AI Agent → MCP Tools → ML Model → Maintenance Recommendation
 
 The backend supports input validation, multi-turn conversations and grounded responses based on actual model predictions.
+
+### Running application
+
+Open [the deployed assistant](https://exercise-5-web-ml-ai-niroj-104.2.rahtiapp.fi)
+and log in with the application password. Estimate mode offers both MCP tools.
+Model alone offers no tools and cannot assess a machine. The chat shows the
+answer and tool trace, and sends earlier messages so missing measurements can
+be supplied in a follow-up. Start a different assessment with
+`New machine assessment:`.
+
+The frontend follows the Exercise 4 login and chat structure. Its server proxy
+forwards `/api/chat/query` to the agent's `/chat/query` endpoint and adds the
+application password on the server. Neither provider keys nor the application
+password belong in browser JavaScript or Git.
+
+### Chat provider
+
+CSC Aitta returned HTTP 503 because LUMI was inaccessible. We switched the
+existing agent to OpenRouter's free NVIDIA model so we could complete the live
+tests. This changed deployment settings only; no image rebuild was needed.
+The trained Gradient Boosting model and MCP tools stayed the same.
+
+The current settings in `openshift/deployment-agent.yaml` are:
+
+| Setting | Value |
+|---|---|
+| Chat API base URL | `https://openrouter.ai/api/v1` |
+| Chat model | `nvidia/nemotron-3.5-lightning:free` |
+| Provider secret | `exercise-5-openrouter`, key `OPENROUTER_API_KEY` |
+| Application password secret | `exercise-5-access`, key `COURSE_PASSWORD` |
+
+The existing agent still uses the environment names `AITTA_BASE_URL` and
+`AITTA_API_KEY`; they now point to OpenRouter and its separate secret. We did
+not replace the shared `exercise-2-aitta` secret. Free-provider rate limits and
+availability still apply. The selected model supports tool calls.
+
+The frontend, agent and MCP run in `ml-ai-niroj-104`. The trained model runs in
+`soft-dev-proj`. Model requests use the internal service URL and do not require
+a public model route.
+
+### Live verification on 7 December 2026
+
+All eight live backend cases passed with the OpenRouter configuration:
+
+| Check | Result |
+|---|---|
+| Health | Passed, HTTP 200 |
+| Missing application password | Passed, HTTP 401 |
+| Normal machine assessment | Passed, class 0 and LOW priority |
+| High-risk machine assessment | Passed, class 1 and CRITICAL priority |
+| Measurements supplied across turns | Passed |
+| Missing measurements | Passed, asks for the missing values |
+| Unrelated question | Passed, declines the request |
+| Model-alone assessment | Passed, gives no prediction |
+
+The successful assessment traces contain `predict_machine_failure` followed by
+`calculate_maintenance_priority`, both with `is_error: false`. The maintenance
+tool receives the exact probability from the model.
+
+An additional check through the public frontend URL passed login and a full
+normal assessment through the web proxy, chat provider, MCP and trained model.
+This was an automated HTTP check, not a claim that every browser interaction
+has been manually tested.
+
+The original deployment and verification scripts assume the Aitta URL. Their
+endpoint checks need a provider-aware update before reuse with OpenRouter.
+For this verification, a temporary copy of the verifier explicitly checked the
+OpenRouter URL. Backend image/build triggers remain paused from the ordered
+deployment handover; review the saved settings before restoring them.
 
 ## Tools
 
