@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.tools.base import Tool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
+from pydantic import ConfigDict, validate_call
+from model_service.schemas import PredictionRequest
+from mcp_server.validation import strict_tool_inputs
 
 from mcp_server.predict_machine_failure import (
     INPUT_SCHEMA,
@@ -18,10 +21,22 @@ from mcp_server.predict_machine_failure import (
 )
 
 
-def predict_machine_failure(measurements: dict[str, Any]) -> str:
+@validate_call(config=ConfigDict(strict=True))
+def predict_machine_failure(
+    type: Literal["L", "M", "H"],
+    air_temperature: float,
+    process_temperature: float,
+    rotational_speed: float,
+    torque: float,
+    tool_wear: float,
+) -> str:
     """Return the model result or explain why the request failed."""
     try:
-        result = call_model_service(measurements)
+        result = call_model_service(dict(
+            type=type, air_temperature=air_temperature,
+            process_temperature=process_temperature, rotational_speed=rotational_speed,
+            torque=torque, tool_wear=tool_wear,
+        ))
     except (ValueError, RuntimeError) as exc:
         raise ToolError(str(exc)) from exc
     return json.dumps(result, allow_nan=False)
@@ -37,14 +52,6 @@ def build_tool() -> Tool:
     )
     tool.parameters = INPUT_SCHEMA
 
-    def validate_arguments(
-        arguments: dict[str, Any] | None,
-    ) -> dict[str, Any]:
-        return {"measurements": dict(arguments or {})}
-
-    object.__setattr__(
-        tool.fn_metadata, "validate_arguments", validate_arguments
-    )
     return tool
 
 
@@ -55,6 +62,7 @@ mcp = MCPServer(
         "Use only the actual model result and report tool failures honestly."
     ),
     tools=[build_tool()],
+    middleware=[strict_tool_inputs({"predict_machine_failure": PredictionRequest})],
 )
 
 
