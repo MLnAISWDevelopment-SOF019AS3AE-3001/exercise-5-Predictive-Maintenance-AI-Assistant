@@ -140,3 +140,28 @@ def test_malformed_model_responses(mcp_url, payload):
                 result = await session.call_tool("predict_machine_failure", MEASUREMENTS)
                 assert result.is_error and "invalid prediction response" in text_result(result)
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("status,expected", [(422, "rejected the machine parameters"), (503, "HTTP 503")])
+def test_model_http_error_status(mcp_url, status, expected):
+    async def exercise():
+        async with session_at(mcp_url) as session:
+            with patch("mcp_server.predict_machine_failure.httpx.Client") as client:
+                client.return_value.__enter__.return_value.post.return_value = httpx.Response(
+                    status, request=httpx.Request("POST", "http://mock/predict"),
+                )
+                response = await session.call_tool("predict_machine_failure", MEASUREMENTS)
+                assert response.is_error and expected in text_result(response)
+    asyncio.run(exercise())
+
+
+def test_model_invalid_json_response(mcp_url):
+    async def exercise():
+        async with session_at(mcp_url) as session:
+            with patch("mcp_server.predict_machine_failure.httpx.Client") as client:
+                client.return_value.__enter__.return_value.post.return_value = httpx.Response(
+                    200, text="not JSON", request=httpx.Request("POST", "http://mock/predict"),
+                )
+                response = await session.call_tool("predict_machine_failure", MEASUREMENTS)
+                assert response.is_error and "invalid prediction response" in text_result(response)
+    asyncio.run(exercise())
