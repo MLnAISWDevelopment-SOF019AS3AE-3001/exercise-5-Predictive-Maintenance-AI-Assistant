@@ -75,7 +75,8 @@ def test_preflight_is_read_only(monkeypatch):
 
 
 @pytest.mark.parametrize("revision_source", ["annotation", "spec"])
-def test_deploy_orders_mcp_before_agent_and_saves_snapshot(monkeypatch, tmp_path, revision_source):
+@pytest.mark.parametrize("source_ref", ["main", "feature/agent-enhancements"])
+def test_deploy_orders_mcp_before_agent_and_saves_snapshot(monkeypatch, tmp_path, revision_source, source_ref):
     resources = infrastructure()
     snapshot = {"server": deploy.SERVER, "namespace": deploy.NAMESPACE, "services": {}}
     for name in deploy.SERVICES:
@@ -97,10 +98,12 @@ def test_deploy_orders_mcp_before_agent_and_saves_snapshot(monkeypatch, tmp_path
     monkeypatch.setattr(deploy, "get", fake_get)
     monkeypatch.setattr(deploy, "patch", lambda *a: calls.append(("patch", *a)))
     path = tmp_path / "snapshot"
-    deploy.deploy(commit, snapshot, path)
+    deploy.deploy(commit, snapshot, path, source_ref)
     assert json.loads((path / "rollback.json").read_text()) == snapshot
     assert [c[1] for c in calls if c[0] == "start-build"] == list(deploy.SERVICES)
     assert all("predictive-maintenance-model" not in str(c) for c in calls)
+    source_patches = [c[3]["spec"]["source"] for c in calls if c[0] == "patch" and c[1] == "bc" and "source" in c[3].get("spec", {})]
+    assert source_patches == [{"git": {"ref": source_ref}}] * 2
     compile(deploy.MCP_DISCOVERY_CODE, "mcp-discovery", "exec")
 
 

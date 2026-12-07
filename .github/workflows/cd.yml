@@ -1,0 +1,130 @@
+name: Controlled Rahti delivery
+
+'on':
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: 'Deploy this exact main commit after team approval'
+        type: boolean
+        required: true
+        default: false
+      source_confirmed:
+        description: 'Teammate confirmed cluster, namespace, labels, policy and egress'
+        type: boolean
+        required: true
+        default: false
+      verify_live:
+        description: 'Authorize three real-Aitta assessments after rollout'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: predictive-maintenance-rahti-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Exact commit and production approval prerequisites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require main, successful CI/CodeQL and a protected environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RAHTI_CD_ENABLED: ${{ vars.RAHTI_CD_ENABLED }}
+          CONFIRM_DEPLOYMENT: ${{ inputs.confirm_deployment }}
+          SOURCE_CONFIRMED: ${{ inputs.source_confirmed }}
+        run: python3 -m ci.check_release
+
+  deploy:
+    name: Approved MCP-first production rollout
+    needs: gate
+    if: github.ref == 'refs/heads/main' && vars.RAHTI_CD_ENABLED == 'true'
+    environment:
+      name: rahti-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    env:
+      KUBECONFIG: /tmp/pm-rahti-${{ github.run_id }}-${{ github.run_attempt }}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck exact-commit gate after environment approval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RAHTI_CD_ENABLED: ${{ vars.RAHTI_CD_ENABLED }}
+          CONFIRM_DEPLOYMENT: ${{ inputs.confirm_deployment }}
+          SOURCE_CONFIRMED: ${{ inputs.source_confirmed }}
+        run: python3 -m ci.check_release
+      - name: Install checksum-pinned OpenShift CLI
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/openshift-client-linux.tar.gz \
+            -o "$RUNNER_TEMP/oc.tar.gz"
+          echo "dafaca983ff4a1de782fc0f281552789955a2020cdbddd8f505d16f0f7d879aa  $RUNNER_TEMP/oc.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/oc-bin"
+          tar -xzf "$RUNNER_TEMP/oc.tar.gz" -C "$RUNNER_TEMP/oc-bin" oc
+          echo "$RUNNER_TEMP/oc-bin" >> "$GITHUB_PATH"
+      - name: Create temporary TLS-verified credentials without token CLI arguments
+        env:
+          RAHTI_TOKEN: ${{ secrets.RAHTI_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          token = os.environ.get('RAHTI_TOKEN', '').strip()
+          if not token:
+              raise SystemExit('Configure the production environment RAHTI_TOKEN secret')
+          config = {'apiVersion': 'v1', 'kind': 'Config',
+              'clusters': [{'name': 'rahti', 'cluster': {'server': 'https://api.2.rahti.csc.fi:6443'}}],
+              'users': [{'name': 'delivery', 'user': {'token': token}}],
+              'contexts': [{'name': 'delivery', 'context': {'cluster': 'rahti', 'user': 'delivery', 'namespace': 'ml-ai-niroj-104'}}],
+              'current-context': 'delivery'}
+          path = Path(os.environ['KUBECONFIG'])
+          with open(path, 'x', opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+              json.dump(config, stream)
+          PY
+      - name: Deploy reviewed main SHA using existing infrastructure
+        run: >-
+          python3 scripts/deploy_rahti.py --execute --source-confirmed
+          --source-ref main --commit "$GITHUB_SHA"
+          --snapshot-dir "$RUNNER_TEMP/rahti-rollback"
+      - name: Optional authorized real-Aitta verification
+        if: inputs.verify_live
+        run: python3 scripts/verify_rahti.py --execute-live > "$RUNNER_TEMP/live-verification.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rahti-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rahti-rollback/rollback.json
+            ${{ runner.temp }}/live-verification.jsonl
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Remove only this job's temporary credential file
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path(os.environ['KUBECONFIG']).unlink(missing_ok=True)
+          PY

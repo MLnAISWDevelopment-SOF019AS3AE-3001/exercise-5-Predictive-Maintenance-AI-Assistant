@@ -183,16 +183,18 @@ def rollback(snapshot):
     print("Recorded images restored. Triggers remain suspended; reconcile tags before re-enabling them.")
 
 
-def deploy(commit, snapshot, directory):
+def deploy(commit, snapshot, directory, source_ref="feature/agent-enhancements"):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Supply the full reviewed Git commit SHA")
+    if source_ref not in ("main", "feature/agent-enhancements"):
+        raise ValueError("Only reviewed main/enhancement sources are supported")
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     (directory / "rollback.json").write_text(json.dumps(snapshot, indent=2))
     print("Rollback snapshot saved before mutation:", directory / "rollback.json")
     for name in SERVICES:
         suspend(name)  # Prevent ConfigChange/ImageChange races while updating sources.
     for name in SERVICES:  # MCP first, then agent; never touch the model deployment.
-        patch("bc", name, {"spec": {"source": {"git": {"ref": "feature/agent-enhancements"}}}})
+        patch("bc", name, {"spec": {"source": {"git": {"ref": source_ref}}}})
         build_name = oc("start-build", name, "--commit=" + commit, "-o", "name")
         oc("wait", "--for=jsonpath={.status.phase}=Complete", build_name, "--timeout=600s")
         build = get("build", build_name.split("/")[-1])
@@ -229,6 +231,7 @@ def main():
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--source-confirmed", action="store_true")
     parser.add_argument("--commit")
+    parser.add_argument("--source-ref", choices=("main", "feature/agent-enhancements"), default="feature/agent-enhancements")
     parser.add_argument("--rollback", type=Path)
     parser.add_argument("--snapshot-dir", type=Path, default=Path.home() / ("rahti-rollback-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")))
     args = parser.parse_args()
@@ -246,7 +249,7 @@ def main():
         snapshot = preflight()
         if args.execute:
             subprocess.run(["sh", str(Path(__file__).with_name("check_model_connectivity.sh"))], check=True)
-            deploy(args.commit or "", snapshot, args.snapshot_dir)
+            deploy(args.commit or "", snapshot, args.snapshot_dir, args.source_ref)
         else:
             print("Read-only preflight complete; no resources changed.")
 
