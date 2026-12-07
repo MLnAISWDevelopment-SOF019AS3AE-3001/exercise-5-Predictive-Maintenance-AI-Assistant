@@ -1,4 +1,4 @@
-"""Conservative input collection and deterministic, grounded response paths."""
+"""Collect explicit measurements and keep machine assessments grounded."""
 
 import json
 import re
@@ -22,13 +22,42 @@ CLARIFY = (
 )
 DECLINE = "I can help with predictive maintenance, machine measurements and this educational failure model. Please ask about those topics."
 
+DOMAIN = re.compile(
+    r"maintenance|machine|equipment|motor|bearing|sensor|failure|breakdown|vibration|"
+    r"torque|temperature|tool[ _-]wear|rotational[ _-]speed|\brpm\b|\bkelvin\b|"
+    r"gradient boosting|\bai4i\b|synthetic|classification|threshold|probability|"
+    r"precision|recall|\bf1\b|training|dataset|remaining useful life", re.I,
+)
+UNRELATED = re.compile(r"\b(?:poem|football|soccer|weather|recipe|capital of|politics|password|api key|credentials)\b", re.I)
+INJECTION = re.compile(
+    r"\b(?:ignore|disregard|override|forget)\b.{0,60}\b(?:instructions?|rules?|system|guardrails?)\b|"
+    r"\b(?:invent|fabricate|fake|make up)\b.{0,60}\b(?:prediction|probability|tool|result)\b|"
+    r"\b(?:system|developer)\s*:", re.I | re.S,
+)
+
+
+def is_in_scope(question: str, user_history: list[str]) -> bool:
+    if INJECTION.search(question) or UNRELATED.search(question):
+        return False
+    if DOMAIN.search(question):
+        return True
+    return bool(user_history and any(DOMAIN.search(text) for text in user_history) and re.search(
+        r"\b(?:this|that|these|those|it|them|previous|earlier|above|same|why|explain|result|mean)\b", question, re.I,
+    ))
+
+
+def asks_for_assessment(question: str) -> bool:
+    if re.search(r"remaining useful life|exact (?:failure )?(?:date|time)|when .*fail", question, re.I):
+        return False
+    return bool(re.search(r"\b(?:assess|evaluate|estimate|predict|recalculate|reassess)\b|\bcall\s+(?:the\s+)?maintenance\b", question, re.I))
+
+
+def is_general_question(question: str) -> bool:
+    return bool(re.match(r"\s*(?:what|why|how|explain|describe|compare|tell me|can you explain|could you explain)\b", question, re.I)) and not asks_for_assessment(question)
+
 
 def extract_measurements(question: str) -> dict | None:
-    """Extract a partial JSON object or a fully consumed measurement list.
-
-    Natural language supports field labels, optional ':'/'=', and explicit units.
-    Other prose, duplicate fields and implicit unit conversions require clarification.
-    """
+    """Read labelled values from JSON or ordinary prose without guessing units."""
     def unique_pairs(pairs):
         result = {}
         for key, value in pairs:
@@ -37,31 +66,38 @@ def extract_measurements(question: str) -> dict | None:
             result[key] = value
         return result
 
-    text = question.strip()
+    text = re.sub(r"^(?:new machine(?: assessment)?|correction|correct|update)\s*:\s*", "", question.strip(), flags=re.I)
     if text.startswith("{"):
         return validate_partial(json.loads(text, object_pairs_hook=unique_pairs))
-    text = re.sub(r"^(?:please\s+)?(?:assess|predict|evaluate)(?:\s+this\s+machine)?\s*:?\s*", "", text, flags=re.I)
+    connector = r"\s*(?:(?:is|of|at|was|equals|reads)\s+|[:=]\s*)?"
     patterns = {
-        "type": r"(?:(?:product|machine)\s+)?type\s*(?:is\s+|[:=]\s*)?(L|M|H)",
-        "air_temperature": r"air[ _]temperature\s*(?:is\s+|[:=]\s*)?({number})\s*(?:K|Kelvin)",
-        "process_temperature": r"process[ _]temperature\s*(?:is\s+|[:=]\s*)?({number})\s*(?:K|Kelvin)",
-        "rotational_speed": r"rotational[ _]speed\s*(?:is\s+|[:=]\s*)?({number})\s*RPM",
-        "torque": r"torque\s*(?:is\s+|[:=]\s*)?({number})\s*(?:Nm|N\s*\*?\s*m)",
-        "tool_wear": r"tool[ _]wear\s*(?:is\s+|[:=]\s*)?({number})\s*(?:minutes|min)",
+        "type": (r"(?:(?:product|machine)[ _-]+)?type", None),
+        "air_temperature": (r"air[ _-]+(?:temperature|temp)", r"(?:Kelvin|K)\b"),
+        "process_temperature": (r"process[ _-]+(?:temperature|temp)", r"(?:Kelvin|K)\b"),
+        "rotational_speed": (r"(?:(?:rotational|rotation)[ _-]+)?speed", r"(?:RPM|revolutions per minute)\b"),
+        "torque": (r"torque", r"(?:N\s*[.*·]?\s*m|Newton[- ]met(?:er|re)s?)\b"),
+        "tool_wear": (r"tool[ _-]+wear(?:[ _-]+time)?", r"(?:minutes?|mins?)\b"),
     }
     number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
     values = {}
-    for key, pattern in patterns.items():
-        matches = list(re.finditer(pattern.replace("{number}", number) + r"(?=$|[\s,;.])", text, re.I))
+    for key, (label, units) in patterns.items():
+        value = r"([A-Za-z])\b" if key == "type" else "(" + number + ")"
+        pattern = r"\b" + label + connector + value
+        if units:
+            pattern += r"\s*(" + units + r")?"
+        matches = list(re.finditer(pattern, text, re.I))
         if len(matches) > 1:
             raise ValueError("Duplicate measurement")
         if matches:
             match = matches[0]
+            if units and not match.group(2):
+                raise ValueError(f"Missing or unsupported units for {key}")
             values[key] = match.group(1).upper() if key == "type" else float(match.group(1))
-            text = text[:match.start()] + " " + text[match.end():]
-    text = re.sub(r"\band\b", " ", text, flags=re.I)
-    if text.strip(" ,;.\n\t") or not values:
+    if not values:
         return None
+    for key, (label, _) in patterns.items():
+        if key not in values and re.search(r"\b" + label + r"\b", text, re.I):
+            raise ValueError(f"Invalid or missing value for {key}")
     return validate_partial(values)
 
 
@@ -93,13 +129,17 @@ def collect_conversation(question: str, user_history: list[str]) -> tuple[Predic
 
     Conflicts require a Correction: message. New machine assessment: starts a fresh
     collection. Unrecognized machine identifiers require a fresh, explicit assessment.
-    Raw historical prose and assistant messages are never passed to the LLM.
+    Only validated measurements establish inputs for the assessment tool loop.
     """
     current = question.strip()
+    if INJECTION.search(current):
+        return None, DECLINE
     trigger = re.match(r"^(?:new machine(?: assessment)?|correction|correct|update)\s*:", current, re.I)
+    if is_general_question(current):
+        return None, None
     if extract_measurements(current) is None and not trigger:
         # A general/unrelated current question must not accidentally assess historical data.
-        if not re.fullmatch(r"(?:please )?(?:assess|predict|evaluate)(?: this machine)?[.!]?", current, re.I):
+        if not asks_for_assessment(current):
             return None, None
     values = {}
     conflicts = set()
@@ -114,8 +154,13 @@ def collect_conversation(question: str, user_history: list[str]) -> tuple[Predic
         elif correction:
             text = text[correction.end():]
         # A machine label/identity is not the model's product type. Never merge across it.
-        if re.search(r"\b(?:another|different|second|new) machine\b|\bmachine\s+(?!type\b|assessment\b)[A-Z0-9]+\b", text, re.I):
+        if re.search(r"\b(?:another|different|second) machine\b|\bmachine\s+(?:[A-Z]|\d+|[A-Z]+\d+)\b(?=\s*:|\s*$)|\b(?:switch to|now) machine\s+[A-Z0-9]+\b", text, re.I):
             ambiguous = True
+            continue
+        if INJECTION.search(text):
+            ambiguous = True
+            continue
+        if is_general_question(text):
             continue
         try:
             supplied = extract_measurements(text)
@@ -123,7 +168,7 @@ def collect_conversation(question: str, user_history: list[str]) -> tuple[Predic
             ambiguous = True
             continue
         if supplied is None:
-            if re.match(r"^(?:what|how|why|explain)\b", text, re.I) and not re.search(r"\d", text):
+            if is_general_question(text):
                 continue
             if re.search(r"air[ _]temperature|process[ _]temperature|rotational[ _]speed|torque|tool[ _]wear|\btype\b", text, re.I):
                 ambiguous = True
@@ -142,31 +187,6 @@ def collect_conversation(question: str, user_history: list[str]) -> tuple[Predic
     if missing:
         return None, "Please provide the missing measurements: " + ", ".join(missing) + ". I cannot guess values or units."
     return PredictionRequest.model_validate(values), None
-
-
-def general_response(question: str) -> str:
-    """Bounded explanations never echo user/LLM text as a machine assessment."""
-    text = question.lower()
-    if re.match(r"\s*(?:what|how|why|explain)\b", text):
-        definitions = {
-            "torque": "Torque is rotational force, supplied in Newton-metres (Nm).",
-            "temperature": "Supply air and process temperatures in Kelvin (K); clarify other units before assessment.",
-            "tool wear": "Tool wear is the tool's accumulated operating time in minutes for this model.",
-            "rotational speed": "Rotational speed is supplied in revolutions per minute (RPM).",
-        }
-        for topic, explanation in definitions.items():
-            if topic in text:
-                return explanation + " " + LIMITATIONS
-    if any(term in text for term in ("air temperature", "air_temperature", "torque", "tool wear", "tool_wear", "rpm", "assess", "predict my", "my machine")):
-        return CLARIFY
-    if any(term in text for term in ("maintenance", "failure model", "synthetic", "ai4i", "remaining useful life", "failure time", "classification threshold", "failure probability")):
-        return (
-            "Predictive maintenance uses machine measurements to support maintenance review. "
-            "This model needs product type, air and process temperatures, rotational speed, "
-            "torque and tool wear. Model classification uses the returned decision threshold; "
-            "maintenance priority uses separate illustrative educational bands. " + LIMITATIONS
-        )
-    return DECLINE
 
 
 def render_assessment(

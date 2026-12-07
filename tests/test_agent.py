@@ -138,10 +138,12 @@ def test_out_of_scope(question):
 
 @pytest.mark.parametrize("question", ["What is predictive maintenance?", "Explain synthetic AI4I data", "Can you predict remaining useful life?"])
 def test_general_explanations_without_tools(question):
-    llm, session = setup()
+    content = "The synthetic AI4I model cannot establish safety or remaining useful life."
+    llm, session = setup(replies=[message(content=content)])
     answer, trace = run(llm, session, question)
-    assert "synthetic" in answer and not trace
-    assert "cannot" in answer
+    assert answer == content and not trace
+    llm.chat.completions.create.assert_awaited_once()
+    assert "tools" not in llm.chat.completions.create.call_args.kwargs
     session.call_tool.assert_not_called()
 
 
@@ -277,9 +279,10 @@ def test_model_alone_filters_tool_discovery():
     ("Explain tool wear", "accumulated operating time"),
 ])
 def test_measurement_explanations(question, expected):
-    llm, session = setup()
+    llm, session = setup(replies=[message(content=expected)])
     answer, trace = run(llm, session, question)
     assert expected in answer and not trace
+    llm.chat.completions.create.assert_awaited_once()
     session.call_tool.assert_not_called()
 
 
