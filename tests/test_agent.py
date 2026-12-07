@@ -287,3 +287,10 @@ def test_natural_units_and_duplicate_json():
     assert collect_measurements(NATURAL).model_dump() == INPUT
     with pytest.raises(ValueError):
         collect_measurements(json.dumps(INPUT)[:-1] + ', "torque": 90}')
+
+
+@pytest.mark.parametrize("whitespace", [" " * 3000, "\t\n", "\u2003"])
+def test_explanation_whitespace_and_word_boundaries(whitespace):
+    from api.guardrails import general_response
+    assert "Newton-metres" in general_response(whitespace + "What is torque?")
+    assert "Newton-metres" not in general_response(whitespace + "whatever torque")

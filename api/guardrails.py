@@ -147,7 +147,7 @@ def collect_conversation(question: str, user_history: list[str]) -> tuple[Predic
 def general_response(question: str) -> str:
     """Bounded explanations never echo user/LLM text as a machine assessment."""
     text = question.lower()
-    if re.match(r"\s*(?:what|how|why|explain)\b", text):
+    if re.match(r"(?:what|how|why|explain)\b", text.lstrip()):
         definitions = {
             "torque": "Torque is rotational force, supplied in Newton-metres (Nm).",
             "temperature": "Supply air and process temperatures in Kelvin (K); clarify other units before assessment.",

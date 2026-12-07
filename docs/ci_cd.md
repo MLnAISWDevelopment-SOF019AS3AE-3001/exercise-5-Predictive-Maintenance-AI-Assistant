@@ -57,6 +57,11 @@ advanced setup. Do not separately enable default setup against the same code and
 then assume two competing configurations are needed. CodeQL receives only contents
 read and security-events write. Other workflows default to contents read.
 
+The first actual CodeQL run reported a high-severity leading-whitespace regex
+finding in the existing guardrail. An equivalent `str.lstrip()` plus fixed-word
+match removes that construct without changing accepted questions or responses;
+regressions cover long/Unicode whitespace and word boundaries.
+
 CodeQL results are security analysis evidence, not proof that no vulnerabilities
 exist. Review alerts separately; analysis success alone does not mean zero alerts.
 Fork PR tokens may have restricted upload permissions under organization policy.
