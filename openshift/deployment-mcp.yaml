@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exercise-5-mcp
+  namespace: ml-ai-niroj-104
+  labels:
+    app: exercise-5-mcp
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"exercise-5-mcp:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"mcp\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exercise-5-mcp
+  template:
+    metadata:
+      labels:
+        app: exercise-5-mcp
+    spec:
+      containers:
+        - name: mcp
+          image: exercise-5-mcp:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MODEL_API_URL
+              value: http://predictive-maintenance-model.soft-dev-proj.svc.cluster.local:8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

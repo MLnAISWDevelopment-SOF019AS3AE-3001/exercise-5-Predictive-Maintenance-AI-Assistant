@@ -1,0 +1,68 @@
+# Build the MCP image in our Rahti project.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: exercise-5-mcp
+  namespace: ml-ai-niroj-104
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: exercise-5-mcp
+  namespace: ml-ai-niroj-104
+spec:
+  runPolicy: SerialLatestOnly
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MLnAISWDevelopment-SOF019AS3AE-3001/exercise-5-Predictive-Maintenance-AI-Assistant.git
+      ref: feature/agent-mcp
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: mcp_server/Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: exercise-5-mcp:latest
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: exercise-5-agent
+  namespace: ml-ai-niroj-104
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: exercise-5-agent
+  namespace: ml-ai-niroj-104
+spec:
+  runPolicy: SerialLatestOnly
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MLnAISWDevelopment-SOF019AS3AE-3001/exercise-5-Predictive-Maintenance-AI-Assistant.git
+      ref: feature/agent-mcp
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: api/Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: exercise-5-agent:latest
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
