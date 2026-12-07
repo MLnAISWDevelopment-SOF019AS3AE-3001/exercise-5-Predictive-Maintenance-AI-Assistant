@@ -10,9 +10,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.tools.base import Tool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from pydantic import ConfigDict, validate_call
+from pydantic import BaseModel, ConfigDict, validate_call
 from model_service.schemas import PredictionRequest
 from mcp_server.validation import strict_tool_inputs
+from mcp_server.calculate_maintenance_priority import (
+    EDUCATIONAL_NOTICE,
+    FailureProbability,
+    calculate_maintenance_priority,
+)
 
 from mcp_server.predict_machine_failure import (
     INPUT_SCHEMA,
@@ -55,14 +60,42 @@ def build_tool() -> Tool:
     return tool
 
 
+class MaintenancePriorityRequest(BaseModel):
+    """Strict flat MCP input for the educational maintenance tool."""
+
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+    failure_probability: FailureProbability
+
+
+def build_maintenance_tool() -> Tool:
+    """Expose the typed response as MCP structured content."""
+    tool = Tool.from_function(
+        calculate_maintenance_priority,
+        name="calculate_maintenance_priority",
+        description=(
+            "Calculate maintenance priority from a model-reported failure_probability. "
+            "Use the actual successful prediction result for a machine assessment. "
+            "These bands do not replace the model's classification threshold. "
+            + EDUCATIONAL_NOTICE
+        ),
+        structured_output=True,
+    )
+    tool.parameters = MaintenancePriorityRequest.model_json_schema()
+    return tool
+
+
 mcp = MCPServer(
     name="predictive-maintenance",
     instructions=(
         "Use predict_machine_failure for machine predictions. "
+        "Use calculate_maintenance_priority with the returned model probability. "
         "Use only the actual model result and report tool failures honestly."
     ),
-    tools=[build_tool()],
-    middleware=[strict_tool_inputs({"predict_machine_failure": PredictionRequest})],
+    tools=[build_tool(), build_maintenance_tool()],
+    middleware=[strict_tool_inputs({
+        "predict_machine_failure": PredictionRequest,
+        "calculate_maintenance_priority": MaintenancePriorityRequest,
+    })],
 )
 
 

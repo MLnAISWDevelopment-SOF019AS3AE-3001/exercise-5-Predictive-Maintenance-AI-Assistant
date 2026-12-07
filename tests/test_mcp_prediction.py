@@ -25,12 +25,14 @@ NORMAL = dict(prediction=0, failure_probability=0.0021,
               classification_threshold=0.25, model_name="mock-model")
 HIGH_RISK = dict(NORMAL, prediction=1, failure_probability=0.9999)
 INVALID = [
-    dict(MEASUREMENTS, torque=value)
+    dict(MEASUREMENTS, **{field: value})
+    for field in ("air_temperature", "process_temperature", "rotational_speed", "torque", "tool_wear")
     for value in ("45.5", True, False, None, -1, math.nan, math.inf, -math.inf)
 ] + [dict(MEASUREMENTS, type="X"), dict(MEASUREMENTS, air_temperature=0),
      dict(MEASUREMENTS, process_temperature=-1), dict(MEASUREMENTS, rotational_speed=-1),
      dict(MEASUREMENTS, tool_wear=-1), dict(MEASUREMENTS, extra=1),
-     {key: value for key, value in MEASUREMENTS.items() if key != "torque"}]
+     *[{key: value for key, value in MEASUREMENTS.items() if key != missing}
+       for missing in MEASUREMENTS]]
 
 
 @pytest.fixture(scope="module")
