@@ -1,4 +1,7 @@
-fastapi>=0.128.0
-uvicorn[standard]>=0.40.0
-openai
-mcp>=2.3,<3
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+openai==3.65.0
+# The strict-input middleware is verified against this SDK interface.
+mcp==2.3.0
+pydantic==2.14.4
+httpx2==2.18.0

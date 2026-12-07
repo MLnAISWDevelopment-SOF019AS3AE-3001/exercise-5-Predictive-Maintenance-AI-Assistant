@@ -1,0 +1,13 @@
+**
+!api/
+!api/**
+!model_service/
+!model_service/__init__.py
+!model_service/schemas.py
+!mcp_server/
+!mcp_server/__init__.py
+!mcp_server/calculate_maintenance_priority.py
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

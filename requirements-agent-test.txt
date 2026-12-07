@@ -1,0 +1,4 @@
+# Backend-only tests; keep the existing ML test environment separate.
+-r api/requirements.txt
+-r mcp_server/requirements.txt
+pytest==9.2.0
