@@ -31,3 +31,10 @@ data/processed/*
 
 # Generated model artifacts
 models/*
+# Frontend dependencies and generated output
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+*.log

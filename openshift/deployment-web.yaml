@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: ml-ai-niroj-104
+  name: exercise-5-web
+  labels:
+    app: exercise-5-web
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"exercise-5-web:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"web\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exercise-5-web
+  template:
+    metadata:
+      labels:
+        app: exercise-5-web
+    spec:
+      containers:
+        - name: web
+          image: exercise-5-web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: BACKEND_URL
+              value: http://exercise-5-agent:8000
+            - name: COURSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: exercise-5-access
+                  key: COURSE_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
