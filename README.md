@@ -101,6 +101,17 @@ answer and tool trace, and sends earlier messages so missing measurements can
 be supplied in a follow-up. Start a different assessment with
 `New machine assessment:`.
 
+### Quick demo prompts
+
+In **Estimate** mode, try either complete machine assessment:
+
+- `New machine assessment: Type L, air temperature 300.5 K, process temperature 310.2 K, rotational speed 1500 RPM, torque 45.5 Nm, and tool wear 120 minutes. Estimate failure probability and maintenance priority.`
+- `New machine assessment: Type H, air temperature 305 K, process temperature 315 K, rotational speed 1350 RPM, torque 65 Nm, and tool wear 250 minutes. Estimate failure probability and maintenance priority.`
+
+In **Model alone** mode, try:
+
+- `In this app, what does tool wear mean, and what are the limitations of a prediction from synthetic data?`
+
 The frontend follows the Exercise 4 login and chat structure. Its server proxy
 forwards `/api/chat/query` to the agent's `/chat/query` endpoint and adds the
 application password on the server. Neither provider keys nor the application
